@@ -825,8 +825,10 @@ function AgendaEvents({ events }: { events: AgendaEvent[] }) {
   const visibleEvents = events
     .filter((event) => event.display !== 'multiDay' || event.showLabel)
     .sort((first, second) => Number(indicatorEvents.includes(second)) - Number(indicatorEvents.includes(first)));
-  // Leave a small gap between timed event dots and the rightmost all-day line.
-  const contentInset = indicatorEvents.length > 0 ? getMultiDayIndicatorWidth(indicatorEvents) + spacing.base : 0;
+  // Align timed event dots with the next lane after the rightmost all-day bar.
+  const contentInset = indicatorEvents.length > 0
+    ? getMultiDayIndicatorWidth(indicatorEvents) - multiDayIndicatorLineWidth + multiDayIndicatorLaneWidth
+    : 0;
 
   return (
     <View pointerEvents="box-none" style={{ minHeight: spacing.double * 2, paddingVertical: spacing.base }}>
