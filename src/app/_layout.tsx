@@ -77,6 +77,14 @@ export default function TabLayout() {
                 headerTransparent: Platform.OS === 'ios',
               }}
             />
+            <Stack.Screen
+              name="history"
+              options={{
+                title: 'History',
+                headerBackButtonDisplayMode: 'minimal',
+                headerTransparent: false,
+              }}
+            />
             <Stack.Screen name="calendar-set" options={{ presentation: 'modal' }} />
             <Stack.Screen
               name="calendars"

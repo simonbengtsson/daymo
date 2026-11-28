@@ -59,6 +59,15 @@ export default function NewEventModal() {
   const [isLoadingEvent, setIsLoadingEvent] = useState(false);
 
   const selectedCalendar = calendars.find((calendar) => calendar.id === selectedCalendarId);
+  const originalCalendar = calendars.find((calendar) => calendar.id === editingEvent?.calendarId);
+  // Moving a single occurrence of a recurring series to another calendar isn't supported,
+  // and events in read-only calendars can't be moved out of them.
+  const canChangeCalendar = isEditMode
+    ? editingEvent != null && !editingEvent.recurrenceRule && isWritableCalendar(originalCalendar)
+    : true;
+  const pickerCalendars = calendars.filter(
+    (calendar) => isWritableCalendar(calendar) || calendar.id === editingEvent?.calendarId
+  );
   const dateRangeErrorMessage = !allDay && endDate <= startDate
     ? 'End time must be after start time.'
     : '';
@@ -283,10 +292,33 @@ export default function NewEventModal() {
       };
 
       if (editingEvent) {
-        await editingEvent.update(eventDetails);
+        const isMovingCalendar = selectedCalendar.id !== editingEvent.calendarId;
+
+        if (isMovingCalendar && Platform.OS === 'android') {
+          // Android's calendar provider can't move events between calendars,
+          // so recreate the event in the target calendar and remove the original.
+          await selectedCalendar.createEvent({
+            ...eventDetails,
+            notes: editingEvent.notes || undefined,
+            url: editingEvent.url || undefined,
+            timeZone: editingEvent.timeZone || undefined,
+            alarms: editingEvent.alarms,
+            availability: editingEvent.availability,
+          });
+          await editingEvent.delete();
+        } else {
+          // iOS supports `calendarId` on update even though it's missing from the type.
+          await editingEvent.update(
+            isMovingCalendar
+              ? ({ ...eventDetails, calendarId: selectedCalendar.id } as typeof eventDetails)
+              : eventDetails
+          );
+        }
+
         posthog.capture('event_updated', {
           all_day: allDay,
           has_location: Boolean(eventDetails.location),
+          moved_calendar: isMovingCalendar,
         });
       } else {
         await selectedCalendar.createEvent(eventDetails);
@@ -431,8 +463,8 @@ export default function NewEventModal() {
                 <UiText>Calendar</UiText>
                 {Platform.OS === 'ios' ? <Spacer size={spacing.base} /> : <Spacer flexible />}
                 <CalendarPicker
-                  calendars={calendars}
-                  enabled={!isEditMode && calendars.length > 0}
+                  calendars={pickerCalendars}
+                  enabled={canChangeCalendar && pickerCalendars.length > 0}
                   noCalendarValue={noCalendarValue}
                   selectedCalendarId={selectedCalendarId}
                   onValueChange={setSelectedCalendarId}
